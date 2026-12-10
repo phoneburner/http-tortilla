@@ -21,9 +21,7 @@ abstract class EvolvingWrapperTestCase extends WrapperTestCase
         // allow expected args to differ from the args we pass the wrapper
         // but if they're not defined, they are the same as what is passed to
         // the wrapper
-        if ($expected === null) {
-            $expected = $args;
-        }
+        $expected ??= $args;
 
         // with methods return a new instance, so stub one
         $return = self::createStub(static::wrapped());
