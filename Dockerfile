@@ -63,5 +63,5 @@ FROM node:alpine AS prettier
 ENV NPM_CONFIG_PREFIX=/home/node/.npm-global
 ENV PATH=$PATH:/home/node/.npm-global/bin
 WORKDIR /app
-RUN npm install --global --save-dev --save-exact npm@latest prettier
+RUN npm install --global --ignore-scripts prettier@3.5.3
 ENTRYPOINT ["prettier"]

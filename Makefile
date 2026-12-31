@@ -12,7 +12,7 @@ _ERROR := "\033[31m%s\033[0m %s\n" # Red text template for "printf"
 ##------------------------------------------------------------------------------
 
 docker-php = docker compose run --rm php
-docker-run = docker run --rm --env-file "$${PWD}/.env" --user=$$(id -u):$$(id -g)
+docker-run = docker run --rm --user=$$(id -u):$$(id -g)
 
 # Define behavior to safely source file (1) to dist file (2), without overwriting
 # if the dist file already exists. This is more portable than using `cp --no-clobber`.
@@ -29,8 +29,10 @@ endef
 # If the token is already set, inform the user. If the token name is not found in .env,
 # it will be appended, otherwise, the existing value will be updated.
 define check-token
-	if grep -q "^$(1)=" ".env"; then \
-		TOKEN_VALUE=$$(grep "^$(1)=" ".env" | cut -d'=' -f2); \
+	if [ -n "$${$(1):-}" ] || [ -n "$${COMPOSER_AUTH:-}" ] || [ -n "$${CI:-}" ]; then \
+		echo "$(1) check skipped (provided via environment or CI)."; \
+	elif grep -q "^$(1)=" ".env"; then \
+		TOKEN_VALUE=$$(grep "^$(1)=" ".env" | cut -d'=' -f2-); \
 		if [ -z "$$TOKEN_VALUE" ]; then \
 			read -p "Please enter your $(1): " NEW_TOKEN; \
 			sed -i "s/^$(1)=.*/$(1)=$$NEW_TOKEN/" ".env"; \
@@ -91,7 +93,16 @@ $(BUILD_DIRS): | .env phpstan.neon phpunit.xml
 vendor: build/composer build/docker/docker-compose.json composer.json composer.lock | .env
 	mkdir --parents "$@"
 	@$(call check-token,GITHUB_TOKEN)
-	$(docker-php) composer install
+	@if [ -n "$${COMPOSER_AUTH:-}" ]; then \
+		$(docker-php) composer install; \
+	else \
+		TOKEN="$${GITHUB_TOKEN:-$$(grep -m1 '^GITHUB_TOKEN=' .env 2>/dev/null | cut -d'=' -f2- || true)}"; \
+		if [ -n "$$TOKEN" ]; then \
+			COMPOSER_AUTH="{\"github-oauth\":{\"github.com\":\"$$TOKEN\"}}" $(docker-php) composer install; \
+		else \
+			$(docker-php) composer install; \
+		fi; \
+	fi
 	@touch vendor
 
 build/.install : vendor build/docker/salt-lite-prettier.json | $(BUILD_DIRS)
